@@ -18,13 +18,14 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+from typing import Any
 
 from .config import O_CLASS_WEIGHT
 from .redactors.transformer import DEFAULT_MODEL, label_list, spans_to_bio
 from .types import Note
 
 
-def _encode(notes: list[Note], tokenizer, label_to_id: dict[str, int],
+def _encode(notes: list[Note], tokenizer: Any, label_to_id: dict[str, int],
             window: int, stride: int) -> list[dict]:
     features: list[dict] = []
     for note in notes:
@@ -90,8 +91,8 @@ def main(argv: list[str] | None = None) -> int:
         train_notes, dev_notes, _ = split(generate_corpus(args.n_synth))
 
     labels = label_list()
-    label_to_id = {l: i for i, l in enumerate(labels)}
-    id_to_label = {i: l for l, i in label_to_id.items()}
+    label_to_id = {lbl: i for i, lbl in enumerate(labels)}
+    id_to_label = {i: lbl for lbl, i in label_to_id.items()}
 
     tokenizer = AutoTokenizer.from_pretrained(args.base_model)
     if not tokenizer.is_fast:

@@ -10,7 +10,9 @@ export default defineConfig({
       // frontend needs no VITE_API_URL in development, and the browser makes
       // same-origin requests, so CORS never enters the picture.
       "/api": {
-        target: "http://localhost:8000",
+        // 127.0.0.1, not localhost: Node resolves "localhost" to IPv6 (::1)
+        // first, but uvicorn binds IPv4, so the proxy would miss it in CI.
+        target: "http://127.0.0.1:8000",
         changeOrigin: true,
       },
     },

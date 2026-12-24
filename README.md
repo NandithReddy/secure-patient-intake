@@ -1,5 +1,11 @@
 # Secure Patient Intake
 
+[![CI](https://github.com/NandithReddy/secure-patient-intake/actions/workflows/ci.yml/badge.svg)](https://github.com/NandithReddy/secure-patient-intake/actions/workflows/ci.yml)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
+[![Checked with mypy](https://img.shields.io/badge/mypy-checked-blue.svg)](https://mypy-lang.org/)
+[![Lint: ruff](https://img.shields.io/badge/lint-ruff-261230.svg)](https://docs.astral.sh/ruff/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
 **A well-built rule-based PHI redactor leaves 21.28% of protected health information exposed. A fine-tuned token classifier leaves 0.04%, at 100× the speed and zero cost, without any note leaving the machine. On a third set written specifically to attack both, the baseline leaks 98.27% and the model leaks 11.68% — the number that says what the other two are worth.**
 
 Hospitals are sitting on enormous quantities of clinical text and cannot use language models on any of it, because the text identifies patients. Before a note can go near a hosted model, the identifiers have to come out — and someone has to *prove* they came out. That proof is the hard part, and it is what this repository is about.
@@ -213,6 +219,20 @@ pip install -e '.[dev]'
 python -m deid.cli demo                     # redact one note, see exactly what leaked
 python -m deid.cli eval --redactor rules --json-out results/rules.json
 pytest                                      # 197 tests, mostly about metric honesty
+```
+
+### Quality gates
+
+Every push and pull request runs the same checks locally and in [CI](.github/workflows/ci.yml): the Python library is linted, type-checked and tested with a coverage floor; the frontend is linted, type-checked and built; and Cypress drives the full stack end-to-end.
+
+```bash
+ruff check deid service scripts tests       # lint
+mypy                                         # type check (strict-ish, see pyproject)
+pytest                                       # 197 tests + 91% coverage, gate at 85%
+
+cd frontend
+npm run lint && npm run typecheck && npm run build
+npm run cypress:run                          # needs the API (:8000) and dev server (:5173) up
 ```
 
 Run the app:

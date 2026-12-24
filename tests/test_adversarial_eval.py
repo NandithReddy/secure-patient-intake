@@ -17,9 +17,9 @@ rest of the surname anyway.
 from __future__ import annotations
 
 import re
+from itertools import pairwise
 
 import pytest
-
 from deid.eval.metrics import Report, score
 from deid.redactors.rules import RuleRedactor
 from deid.synth import DEFAULT, generate_corpus, generate_heldout_corpus
@@ -65,7 +65,7 @@ def test_gold_spans_never_overlap():
     nothing to do with the detector.
     """
     for note in ADVERSARIAL_NOTES:
-        for a, b in zip(note.spans, note.spans[1:]):
+        for a, b in pairwise(note.spans):
             assert not a.overlaps(b), f"{note.doc_id}: {a.text!r} / {b.text!r}"
 
 
@@ -129,7 +129,7 @@ def test_truncated_name_captures_are_character_leaks():
     partials = [(d, p, s) for d, p, s in ALL_PLANTED if p.expect == "partial"]
     assert len(partials) == 3
 
-    for doc_id, planted, span in partials:
+    for doc_id, _planted, span in partials:
         note = next(n for n in ADVERSARIAL_NOTES if n.doc_id == doc_id)
         pred = redactor.find(note.text)
         report = Report()

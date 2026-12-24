@@ -16,7 +16,7 @@ from pathlib import Path
 
 from .audit import AuditLog
 from .redactors.rules import RuleRedactor
-from .types import Note, apply_redaction
+from .types import Note
 
 PHI_WARNING = """\
 REFUSING TO RUN.
@@ -37,7 +37,7 @@ If you understand this, re-run with:
 """
 
 
-def _load_notes(args) -> list[Note]:
+def _load_notes(args: argparse.Namespace) -> list[Note]:
     if args.data == "n2c2":
         from .loaders.n2c2 import load_n2c2
         notes = load_n2c2(args.n2c2_dir)
@@ -85,7 +85,7 @@ def _build_redactor(args):
     raise SystemExit(f"unknown redactor {args.redactor!r}")
 
 
-def cmd_eval(args) -> int:
+def cmd_eval(args: argparse.Namespace) -> int:
     from .eval import evaluate
 
     notes = _load_notes(args)
@@ -128,7 +128,7 @@ def cmd_eval(args) -> int:
     return 0
 
 
-def cmd_demo(args) -> int:
+def cmd_demo(args: argparse.Namespace) -> int:
     """Redact one synthetic note and print the before/after."""
     from .synth import generate_corpus
 
@@ -166,7 +166,7 @@ def cmd_demo(args) -> int:
     return 0
 
 
-def cmd_verify_audit(args) -> int:
+def cmd_verify_audit(args: argparse.Namespace) -> int:
     log = AuditLog(args.path)
     result = log.verify()
     if result.ok:
@@ -212,7 +212,8 @@ def main(argv: list[str] | None = None) -> int:
     v.set_defaults(func=cmd_verify_audit)
 
     args = p.parse_args(argv)
-    return args.func(args)
+    exit_code: int = args.func(args)
+    return exit_code
 
 
 if __name__ == "__main__":

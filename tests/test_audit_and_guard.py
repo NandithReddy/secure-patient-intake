@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 
 import pytest
-
 from deid.audit import AuditLog
 from deid.guard import EgressGuard, PhiLeakBlocked
 from deid.redactors.rules import RuleRedactor
@@ -123,7 +122,7 @@ class TestEgressGuard:
         """A detector that flags a bracket inside [**NAME**] must not block a
         fully-redacted note. This reproduces a real bug: the transformer, run on
         its own redaction markers, flagged the '[' of a placeholder as a name."""
-        from deid.types import PhiSpan, PhiCategory
+        from deid.types import PhiCategory
 
         redacted = "Patient: [**NAME**] seen on [**DATE**]."
         bracket = redacted.index("[")  # first '[' of [**NAME**]
@@ -138,7 +137,7 @@ class TestEgressGuard:
 
     def test_real_name_next_to_a_placeholder_still_blocks(self, log):
         """The placeholder filter must not hide a genuinely missed name."""
-        from deid.types import PhiSpan, PhiCategory
+        from deid.types import PhiCategory
 
         # "Reddy" was missed; "[**DATE**]" was redacted.
         text = "Reddy seen on [**DATE**]."

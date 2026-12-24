@@ -20,7 +20,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import bcrypt
 import jwt
@@ -71,7 +71,7 @@ def verify_password(plain: str, hashed: str) -> bool:
 
 # ------------------------------------------------------------------- tokens
 def create_token(user_id: int, username: str, role: str) -> str:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     return jwt.encode(
         {"sub": str(user_id), "username": username, "role": role,
          "iat": now, "exp": now + TOKEN_TTL},

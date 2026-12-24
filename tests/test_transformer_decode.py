@@ -35,7 +35,7 @@ def test_roundtrip_single_span():
 
     decoded = bio_to_spans(
         [0 if t == -100 else t for t in tags],
-        [(0, 0) if s is None else o for o, s in zip(offsets, seq_ids)],
+        [(0, 0) if s is None else o for o, s in zip(offsets, seq_ids, strict=True)],
         I2L, text,
     )
     assert len(decoded) == 1

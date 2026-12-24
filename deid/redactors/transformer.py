@@ -94,7 +94,7 @@ def bio_to_spans(
             )
         cur_cat = None
 
-    for tag_id, (start, end) in zip(tag_ids, offsets):
+    for tag_id, (start, end) in zip(tag_ids, offsets, strict=True):
         label = id_to_label.get(tag_id, "O")
         if end <= start:  # special token
             continue

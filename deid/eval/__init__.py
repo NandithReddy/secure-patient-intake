@@ -3,4 +3,4 @@
 from .harness import evaluate
 from .metrics import PRF, Report, score
 
-__all__ = ["evaluate", "score", "Report", "PRF"]
+__all__ = ["PRF", "Report", "evaluate", "score"]
