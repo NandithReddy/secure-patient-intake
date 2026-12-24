@@ -75,8 +75,14 @@ def main() -> int:
         print("|---|---|---|")
         print(f"| **Leak rate** | {base['leak_rate']:.2%} | **{cand['leak_rate']:.2%}** |")
         print(f"| Character recall | {base['char_recall']:.2%} | {cand['char_recall']:.2%} |")
-        print(f"| Precision (partial) | {base['partial']['precision']:.3f} | {cand['partial']['precision']:.3f} |")
-        print(f"| F2 (recall-weighted) | {base['partial']['f2']:.3f} | {cand['partial']['f2']:.3f} |")
+        print(
+            f"| Precision (partial) | {base['partial']['precision']:.3f} "
+            f"| {cand['partial']['precision']:.3f} |"
+        )
+        print(
+            f"| F2 (recall-weighted) | {base['partial']['f2']:.3f} "
+            f"| {cand['partial']['f2']:.3f} |"
+        )
         print(f"| Spans never detected | {base['fully_missed_spans']} / {base['gold_spans']} | "
               f"{cand['fully_missed_spans']} / {cand['gold_spans']} |")
         print(f"| Latency | {base['mean_latency_ms']:.1f} ms | {cand['mean_latency_ms']:.1f} ms |")
@@ -98,7 +104,7 @@ def main() -> int:
         print(f" {star}{c:<12} {br:>{w}.3f} {kr:>{w}.3f} {delta(kr, br):>9}   "
               f"{k.get('precision', 0):>6.3f} {k.get('f1', 0):>6.3f}{flag}")
 
-    print(f"\n  * categories a rule system structurally cannot reach\n")
+    print("\n  * categories a rule system structurally cannot reach\n")
     print(f"  {'':<12} {bn[:w]:>{w}} {cn[:w]:>{w}}")
     print(f"  {'-' * 40}")
     print(f"  {'LEAK RATE':<12} {base['leak_rate']:>{w}.2%} {cand['leak_rate']:>{w}.2%}")

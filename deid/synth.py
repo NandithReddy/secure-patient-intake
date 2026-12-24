@@ -141,12 +141,12 @@ class _Builder:
     def __init__(self) -> None:
         self.parts, self.spans, self.length = [], [], 0
 
-    def lit(self, s: str) -> "_Builder":
+    def lit(self, s: str) -> _Builder:
         self.parts.append(s)
         self.length += len(s)
         return self
 
-    def phi(self, value: str, category: PhiCategory, subtype: str) -> "_Builder":
+    def phi(self, value: str, category: PhiCategory, subtype: str) -> _Builder:
         start = self.length
         self.parts.append(value)
         self.length += len(value)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from enum import Enum
 
@@ -151,10 +152,8 @@ def apply_redaction(text: str, spans: tuple[PhiSpan, ...]) -> str:
     return out
 
 
-import re as _re
-
 # Matches the placeholders apply_redaction() inserts, e.g. "[**NAME**]".
-_PLACEHOLDER_RE = _re.compile(r"\[\*\*[A-Z]+\*\*\]")
+_PLACEHOLDER_RE = re.compile(r"\[\*\*[A-Z]+\*\*\]")
 
 
 def placeholder_regions(text: str) -> list[tuple[int, int]]:

@@ -28,12 +28,23 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
 build/
 dist/
 
 # Node
 node_modules/
 frontend/dist/
+
+# Cypress runtime artifacts
+frontend/cypress/screenshots/
+frontend/cypress/videos/
+frontend/cypress/downloads/
 
 # Env / secrets
 .env

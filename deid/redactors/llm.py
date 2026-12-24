@@ -32,8 +32,9 @@ import json
 import os
 import re
 import time
+from typing import Any
 
-from ..types import Note, PhiCategory, RedactionResult, PhiSpan, apply_redaction
+from ..types import Note, PhiCategory, PhiSpan, RedactionResult, apply_redaction
 from .base import BaseRedactor
 
 # USD per million tokens. Cached from Anthropic's pricing page (2026-06-24);
@@ -144,9 +145,9 @@ class LLMRedactor(BaseRedactor):
         self.name = f"llm:{model}"
 
     # -- cost -----------------------------------------------------------------
-    def _cost(self, usage, *, batch: bool) -> float:
+    def _cost(self, usage: Any, *, batch: bool) -> float:
         inp, out = PRICING.get(self.model, (0.0, 0.0))
-        cost = (usage.input_tokens / 1e6) * inp + (usage.output_tokens / 1e6) * out
+        cost: float = (usage.input_tokens / 1e6) * inp + (usage.output_tokens / 1e6) * out
         return cost * 0.5 if batch else cost  # Batch API is half price
 
     # -- request construction -------------------------------------------------
@@ -202,7 +203,7 @@ class LLMRedactor(BaseRedactor):
         return tuple(sorted(spans)), hallucinated
 
     @staticmethod
-    def _payload(message) -> dict:
+    def _payload(message: Any) -> dict:
         """Pull the structured JSON out of the response.
 
         `parsed_output` is populated when the SDK could validate the response
@@ -215,9 +216,11 @@ class LLMRedactor(BaseRedactor):
         for block in message.content:
             if getattr(block, "type", None) == "text":
                 try:
-                    return json.loads(block.text)
+                    data = json.loads(block.text)
                 except json.JSONDecodeError:
                     continue
+                if isinstance(data, dict):
+                    return data
         return {"spans": []}
 
     # -- single note ----------------------------------------------------------

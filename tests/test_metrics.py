@@ -8,7 +8,6 @@ system is safe while it publishes surnames.
 from __future__ import annotations
 
 import pytest
-
 from deid.eval.metrics import Report, score
 from deid.types import PhiCategory, PhiSpan, apply_redaction, merge_spans
 

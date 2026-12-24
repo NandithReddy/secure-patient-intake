@@ -17,7 +17,7 @@ def evaluate(redactor: BaseRedactor, notes: list[Note],
             f"{redactor.name} returned {len(results)} results for {len(notes)} notes"
         )
 
-    for note, result in zip(notes, results):
+    for note, result in zip(notes, results, strict=True):
         if result.doc_id != note.doc_id:
             raise RuntimeError(
                 f"result/note misalignment: {result.doc_id!r} vs {note.doc_id!r}"

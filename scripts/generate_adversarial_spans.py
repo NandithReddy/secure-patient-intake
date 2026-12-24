@@ -65,6 +65,7 @@ import argparse
 import json
 import sys
 from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
 
 # PhiSpan and PhiCategory are re-exported by deid.eval.metrics, but they are
@@ -396,7 +397,8 @@ _RAW: dict[str, list[tuple]] = {
          "There is no CITY rule at all. LOCATION coverage is STREET (number + "
          "suffix), ZIP (5 digits) and HOSPITAL (keyword) only, which is the "
          "structural reason LOCATION recall sits at 0.451."),
-        ('Ran a crew laying rail ties for the county road department', 0, 'PROFESSION', 'PROFESSION', 'miss',
+        ('Ran a crew laying rail ties for the county road department',
+         0, 'PROFESSION', 'PROFESSION', 'miss',
          "No PROFESSION rule, and the occupation is encoded as a past-tense "
          "narrative clause -- the form dictation actually takes -- with no "
          "nominal job title to match."),
@@ -600,7 +602,7 @@ def build_notes() -> list[Note]:
     notes: list[Note] = []
     for doc_id, text in _TEXTS.items():
         spans = sorted(_locate(text, p, doc_id) for p in _PLANTED[doc_id])
-        for a, b in zip(spans, spans[1:]):
+        for a, b in pairwise(spans):
             if a.overlaps(b):
                 raise ValueError(
                     f"{doc_id}: gold spans overlap -- {a.text!r} and {b.text!r}. "

@@ -1,0 +1,33 @@
+# Optional but recommended: `pip install pre-commit && pre-commit install`.
+# These mirror the CI quality gates so problems surface before they are pushed.
+# Note: the formatter is intentionally not run — the codebase is hand-formatted
+# and `ruff format` would churn it; only linting and type checking are enforced.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: '\.md$'
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-added-large-files
+      - id: check-merge-conflict
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff
+        args: [--fix]
+        files: ^(deid|service|scripts|tests)/
+
+  # mypy runs from the local environment so it sees the installed deps and the
+  # project's pyproject config. Requires `pip install -e '.[dev]'`.
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy
+        entry: mypy
+        language: system
+        pass_filenames: false
+        types: [python]
+        files: ^(deid|service)/

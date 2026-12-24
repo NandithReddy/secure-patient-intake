@@ -20,7 +20,8 @@ a detector error — converts a monitoring outage into a disclosure.
 from __future__ import annotations
 
 from collections import Counter
-from typing import Callable, TypeVar
+from collections.abc import Callable
+from typing import TypeVar
 
 from .audit import AuditLog
 from .redactors.base import BaseRedactor

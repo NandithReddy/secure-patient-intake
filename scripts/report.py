@@ -73,7 +73,7 @@ def render_text(reports: list[dict]) -> None:
     print(f"  {'Cost':<12}{cost}")
     hall = "".join(f"{r.get('hallucinated_spans', 0):>{w}}" for r in reports)
     print(f"  {'Hallucd':<12}{hall}")
-    print(f"\n  * categories a rule system structurally cannot reach\n")
+    print("\n  * categories a rule system structurally cannot reach\n")
 
 
 def render_markdown(reports: list[dict]) -> None:
@@ -92,11 +92,14 @@ def render_markdown(reports: list[dict]) -> None:
     print("|" + "---|" * (len(names) + 1))
     print("| **Leak rate** | " + " | ".join(f"{r['leak_rate']:.2%}" for r in reports) + " |")
     print("| F2 | " + " | ".join(f"{r['partial']['f2']:.3f}" for r in reports) + " |")
-    print("| Latency | " + " | ".join(f"{r['mean_latency_ms']:.0f} ms" for r in reports) + " |")
-    print("| Cost | " + " | ".join(
-        (f"${r['total_cost_usd']:.2f}" if r.get("total_cost_usd") else "free") for r in reports) + " |")
-    print("| Hallucinated | " + " | ".join(
-        str(r.get("hallucinated_spans", 0)) for r in reports) + " |")
+    latencies = " | ".join(f"{r['mean_latency_ms']:.0f} ms" for r in reports)
+    print(f"| Latency | {latencies} |")
+    costs = " | ".join(
+        (f"${r['total_cost_usd']:.2f}" if r.get("total_cost_usd") else "free") for r in reports
+    )
+    print(f"| Cost | {costs} |")
+    hallucinated = " | ".join(str(r.get("hallucinated_spans", 0)) for r in reports)
+    print(f"| Hallucinated | {hallucinated} |")
 
 
 def main() -> int:

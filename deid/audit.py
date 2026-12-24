@@ -29,10 +29,11 @@ import hashlib
 import json
 import os
 import threading
+from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 GENESIS = "0" * 64
 
@@ -73,7 +74,7 @@ class AuditLog:
             size = min(4096, end)
             fh.seek(end - size)
             tail = fh.read(size).decode("utf-8", errors="replace")
-        lines = [l for l in tail.splitlines() if l.strip()]
+        lines = [line for line in tail.splitlines() if line.strip()]
         if not lines:
             return GENESIS
         return _sha256(lines[-1])
@@ -82,7 +83,7 @@ class AuditLog:
                actor_role: str | None = None, **fields: Any) -> dict[str, Any]:
         with self._lock:
             entry = {
-                "ts": datetime.now(timezone.utc).isoformat(),
+                "ts": datetime.now(UTC).isoformat(),
                 "action": action,
                 "actor_id": actor_id,
                 "actor_role": actor_role,

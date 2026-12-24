@@ -26,19 +26,19 @@ from __future__ import annotations
 import os
 import time
 import uuid
+from collections.abc import Callable
 from pathlib import Path
-from typing import Annotated, Literal
-
-from fastapi import Depends, FastAPI, HTTPException, Request, status
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field, field_validator
+from typing import Annotated, Any, Literal
 
 from deid.audit import AuditLog
 from deid.config import O_LOGIT_PENALTY
 from deid.guard import EgressGuard, PhiLeakBlocked
 from deid.redactors.rules import RuleRedactor
 from deid.types import apply_redaction
+from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel, Field, field_validator
 
 from . import db, security
 
@@ -189,7 +189,7 @@ def current_user(
                 role=payload["role"])
 
 
-def require_role(*roles: str):
+def require_role(*roles: str) -> Callable[..., User]:
     def dep(user: Annotated[User, Depends(current_user)]) -> User:
         if user.role not in roles:
             raise HTTPException(
@@ -246,7 +246,7 @@ def me(user: CurrentUser) -> User:
 
 
 # ----------------------------------------------------------------- patients
-def _to_out(row) -> PatientOut:
+def _to_out(row: Any) -> PatientOut:
     return PatientOut(
         id=row["id"], full_name=row["full_name"], dob=row["dob"],
         ssn=f"***-**-{row['ssn_last4']}",
