@@ -1,0 +1,49 @@
+# Local full-stack development environment: FastAPI backend + Vite frontend,
+# both with hot reload, on one Docker network. This is NOT the production
+# deployment — that lives in deploy/ (Vercel + a VPS). See README "Run with
+# Docker".
+#
+#   docker compose up --build        # http://localhost:5173
+#
+name: secure-patient-intake-dev
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    environment:
+      DEID_ENV: dev
+      # Permit the Dockerized frontend origin in addition to the defaults.
+      DEID_CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+    volumes:
+      # Live-reload: edits on the host are reflected in the container.
+      - ./deid:/app/deid
+      - ./service:/app/service
+      - ./results:/app/results
+      # Persist the SQLite DB and audit log across restarts.
+      - backend-data:/app/data
+    ports:
+      - "8000:8000"
+
+  frontend:
+    image: node:22-alpine
+    working_dir: /app
+    # Install deps inside the Linux container (host node_modules may be macOS
+    # binaries), then start Vite bound to all interfaces so the host can reach it.
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 5173"
+    environment:
+      # Vite proxies /api to the backend service on the compose network.
+      VITE_PROXY_TARGET: http://backend:8000
+    volumes:
+      - ./frontend:/app
+      # Keep the container's node_modules isolated from the host's.
+      - frontend-node-modules:/app/node_modules
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+
+volumes:
+  backend-data:
+  frontend-node-modules:

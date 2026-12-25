@@ -29,6 +29,7 @@ Run these before opening a pull request — they are exactly what CI runs.
 | Python tests | `pytest` | 197 tests + a coverage floor (85%) |
 | Frontend lint | `npm run lint` (in `frontend/`) | ESLint, React rules |
 | Frontend types | `npm run typecheck` | `tsc` in strict mode |
+| Frontend unit | `npm run test:run` | Vitest (jsdom) |
 | Frontend build | `npm run build` | the production bundle compiles |
 | End-to-end | `npm run cypress:run` | the full stack, see below |
 
@@ -43,6 +44,14 @@ uvicorn service.main:app --port 8000
 cd frontend && npm run dev          # Vite proxies /api to :8000
 # terminal 3
 cd frontend && npm run cypress:run
+```
+
+### Running everything in Docker
+
+If you would rather not install Python and Node locally:
+
+```bash
+docker compose up --build        # backend + frontend, hot-reloading → :5173
 ```
 
 ## Conventions

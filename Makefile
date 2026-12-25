@@ -1,4 +1,4 @@
-.PHONY: help install demo eval test api web train verify clean
+.PHONY: help install demo eval test api web train verify clean docker-dev
 
 PY := .venv/bin/python
 
@@ -11,6 +11,7 @@ help:
 	@echo "web       run Vite on :5173 (proxies /api to :8000)"
 	@echo "train     fine-tune the local token classifier"
 	@echo "verify    check the audit-log hash chain"
+	@echo "docker-dev  run the full stack (backend + frontend) in Docker"
 
 install:
 	python3.12 -m venv .venv
@@ -38,6 +39,9 @@ train:
 
 verify:
 	$(PY) -m deid.cli verify-audit --path data/audit.jsonl
+
+docker-dev:
+	docker compose up --build
 
 clean:
 	rm -rf .pytest_cache **/__pycache__ frontend/dist
