@@ -1,7 +1,8 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, type EgressResponse, type RedactResponse, type Span } from "../api";
+import { api, type EgressResponse, type RedactResponse } from "../api";
 import { Badge, Card } from "../components/ui";
+import { chunk } from "../lib/chunk";
 
 const SAMPLE = `ADMISSION NOTE
 Facility: Presbyterian Medical Center, Hyderabad, MN
@@ -14,26 +15,6 @@ The patient is a 38-year-old schoolteacher who presented with epigastric burning
 const CATEGORIES = [
   "NAME", "DATE", "ID", "CONTACT", "LOCATION", "AGE", "PROFESSION",
 ] as const;
-
-/** Split text into alternating plain / PHI chunks so each span can animate in. */
-function chunk(text: string, spans: Span[]) {
-  const out: Array<{ text: string; span?: Span; key: string }> = [];
-  const sorted = [...spans].sort((a, b) => a.start - b.start);
-  let cursor = 0;
-  sorted.forEach((s, i) => {
-    if (s.start > cursor) {
-      out.push({ text: text.slice(cursor, s.start), key: `p${i}` });
-    }
-    // Overlapping spans would rewind the cursor and duplicate text; skip any
-    // span that starts before we've caught up.
-    if (s.start >= cursor) {
-      out.push({ text: text.slice(s.start, s.end), span: s, key: `s${i}` });
-      cursor = s.end;
-    }
-  });
-  if (cursor < text.length) out.push({ text: text.slice(cursor), key: "tail" });
-  return out;
-}
 
 export default function DeidStudio() {
   const [text, setText] = useState(SAMPLE);

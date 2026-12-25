@@ -1,0 +1,17 @@
+# Local development image for the backend (rule detector; no torch/ML).
+# The production image lives in deploy/Dockerfile — this one trades the model
+# for a fast build and hot reload. Used by the root compose.yaml.
+FROM python:3.12-slim
+
+WORKDIR /app
+
+# Install just the base package so the layer caches; source is bind-mounted at
+# runtime by compose, and uvicorn --reload picks up edits live.
+COPY pyproject.toml ./
+COPY deid ./deid
+COPY service ./service
+RUN pip install --no-cache-dir -e .
+
+EXPOSE 8000
+
+CMD ["uvicorn", "service.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]

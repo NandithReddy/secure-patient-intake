@@ -223,7 +223,7 @@ pytest                                      # 197 tests, mostly about metric hon
 
 ### Quality gates
 
-Every push and pull request runs the same checks locally and in [CI](.github/workflows/ci.yml): the Python library is linted, type-checked and tested with a coverage floor; the frontend is linted, type-checked and built; and Cypress drives the full stack end-to-end.
+Every push and pull request runs the same checks locally and in [CI](.github/workflows/ci.yml): the Python library is linted, type-checked and tested with a coverage floor; the frontend is linted, type-checked, unit-tested and built; and Cypress drives the full stack end-to-end.
 
 ```bash
 ruff check deid service scripts tests       # lint
@@ -231,7 +231,9 @@ mypy                                         # type check (strict-ish, see pypro
 pytest                                       # 197 tests + 91% coverage, gate at 85%
 
 cd frontend
-npm run lint && npm run typecheck && npm run build
+npm run lint && npm run typecheck           # ESLint + tsc
+npm run test:run                             # Vitest unit tests
+npm run build                                # production bundle
 npm run cypress:run                          # needs the API (:8000) and dev server (:5173) up
 ```
 
@@ -242,7 +244,20 @@ uvicorn service.main:app --port 8000        # terminal 1
 cd frontend && npm install && npm run dev   # terminal 2 → localhost:5173
 ```
 
-Sign in as `clinician / clinician123` or `admin / admin123`.
+Sign in as `clinician / clinician123` or `admin / admin123`. Interactive API docs
+(OpenAPI/Swagger) are at [localhost:8000/docs](http://localhost:8000/docs).
+
+### Run with Docker
+
+One command brings up the whole stack (backend + frontend, both hot-reloading)
+on one network — no local Python or Node toolchain required:
+
+```bash
+docker compose up --build        # → http://localhost:5173
+```
+
+This is for local development. Production deployment (Vercel + a VPS) is a
+separate setup documented in [`deploy/DEPLOY.md`](deploy/DEPLOY.md).
 
 Train the local model (~3 minutes on Apple Silicon):
 
@@ -258,6 +273,9 @@ python -m deid.cli eval --redactor transformer --model-dir models/deid-roberta \
 
 python scripts/compare.py results/rules.json results/transformer.json
 ```
+
+See [`MODEL_CARD.md`](MODEL_CARD.md) for the model's intended use, per-set
+evaluation, limitations and ethical considerations.
 
 > **`--n-synth` must match between training and evaluation.** `generate_corpus(n)` is a
 > deterministic prefix sequence, so training on 600 and evaluating on 200 puts the

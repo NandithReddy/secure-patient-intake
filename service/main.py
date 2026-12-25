@@ -26,7 +26,7 @@ from __future__ import annotations
 import os
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -35,12 +35,15 @@ from deid.config import O_LOGIT_PENALTY
 from deid.guard import EgressGuard, PhiLeakBlocked
 from deid.redactors.rules import RuleRedactor
 from deid.types import apply_redaction
-from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, field_validator
 
 from . import db, security
+from .logging_config import configure_logging
+
+log = configure_logging()
 
 AUDIT_PATH = Path(__file__).resolve().parent.parent / "data" / "audit.jsonl"
 RESULTS_DIR = Path(__file__).resolve().parent.parent / "results"
@@ -64,23 +67,57 @@ def _build_detector():
             from deid.redactors.transformer import TransformerRedactor
             return TransformerRedactor(MODEL_DIR, o_logit_penalty=O_LOGIT_PENALTY)
         except ImportError:
-            print(f"WARNING: {MODEL_DIR} exists but torch is not installed "
-                  f"(pip install -e '.[ml]'). Falling back to the rule baseline, "
-                  f"which leaks 20.81% of PHI on the benchmark.")
+            log.warning(
+                "checkpoint present but torch is not installed; "
+                "falling back to the rule baseline (~20.81% leak on the benchmark). "
+                "Install with: pip install -e '.[ml]'",
+                extra={"extra_fields": {"model_dir": str(MODEL_DIR), "detector": "rules"}},
+            )
     else:
-        print(f"WARNING: no checkpoint at {MODEL_DIR}. Serving the rule baseline, "
-              f"which leaks 20.81% of PHI. Train one: python -m deid.train "
-              f"--out models/deid-roberta --n-synth 200 --epochs 6")
+        log.warning(
+            "no trained checkpoint found; serving the rule baseline "
+            "(~20.81% leak on the benchmark). "
+            "Train one: python -m deid.train --out models/deid-roberta --n-synth 200 --epochs 6",
+            extra={"extra_fields": {"model_dir": str(MODEL_DIR), "detector": "rules"}},
+        )
     return RuleRedactor()
 
 
 detector = _build_detector()
 guard = EgressGuard(detector, audit)
 
+REPO_URL = "https://github.com/NandithReddy/secure-patient-intake"
+
+TAGS_METADATA = [
+    {"name": "auth", "description": "Login and the current-user probe. Passwords are "
+     "bcrypt-hashed; sessions are short-lived JWTs."},
+    {"name": "patients", "description": "Patient records. SSNs are encrypted at rest and "
+     "masked in every list; revealing one is a separate, audited, clinician-only action."},
+    {"name": "de-identification", "description": "The local detector and the egress guard — "
+     "the trust boundary that refuses to transmit anything still containing PHI."},
+    {"name": "audit", "description": "The tamper-evident, hash-chained audit log. Admin-only."},
+    {"name": "benchmark", "description": "Evaluation reports generated into `results/`."},
+    {"name": "system", "description": "Liveness and which detector is serving."},
+]
+
 app = FastAPI(
     title="Secure Patient Intake",
-    description="PHI de-identification with a measured trust boundary.",
+    summary="PHI de-identification with a measured trust boundary.",
+    description=(
+        "A service built around one rule: **note text never leaves this machine "
+        "un-redacted.**\n\n"
+        "- Detection runs locally. The `EgressGuard` fails closed — a detector "
+        "error blocks the send rather than letting raw PHI through.\n"
+        "- Social Security Numbers are encrypted at rest and masked everywhere. "
+        "Revealing one is a deliberate, clinician-only, audited act.\n"
+        "- Every compliance-relevant action is written to a hash-chained audit "
+        "log that detects tampering.\n\n"
+        f"Source: [{REPO_URL}]({REPO_URL})."
+    ),
     version="0.1.0",
+    openapi_tags=TAGS_METADATA,
+    contact={"name": "Nandith Reddy", "url": REPO_URL},
+    license_info={"name": "MIT", "url": f"{REPO_URL}/blob/main/LICENSE"},
 )
 # Which frontends may call this API. In production, set DEID_CORS_ORIGINS to the
 # Vercel URL (comma-separated for more than one), e.g.
@@ -99,6 +136,33 @@ app.add_middleware(
     allow_headers=["*"],
 )
 bearer = HTTPBearer(auto_error=False)
+
+
+@app.middleware("http")
+async def log_requests(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """Trace every request as one structured log line, and tag it with an id.
+
+    Only metadata is logged — method, path, status, duration. Request and
+    response bodies (which may carry PHI) are never touched.
+    """
+    request_id = uuid.uuid4().hex[:12]
+    start = time.perf_counter()
+    response = await call_next(request)
+    duration_ms = round((time.perf_counter() - start) * 1000.0, 2)
+    log.info(
+        "request",
+        extra={"extra_fields": {
+            "request_id": request_id,
+            "method": request.method,
+            "path": request.url.path,
+            "status": response.status_code,
+            "duration_ms": duration_ms,
+        }},
+    )
+    response.headers["X-Request-ID"] = request_id
+    return response
 
 
 # ------------------------------------------------------------------ schemas
@@ -170,6 +234,32 @@ class EgressRequest(BaseModel):
     destination: str = "anthropic:claude-opus-4-8"
 
 
+class EgressResidualSpan(BaseModel):
+    start: int
+    end: int
+    category: str
+
+
+class EgressResponse(BaseModel):
+    allowed: bool
+    destination: str
+    reason: str | None = None
+    residual: list[EgressResidualSpan] | None = None
+    chars_transmitted: int | None = None
+
+
+class RevealResponse(BaseModel):
+    ssn: str
+    audited: bool
+    reason: str
+
+
+class HealthResponse(BaseModel):
+    status: str
+    detector: str
+    detector_is_local: bool
+
+
 class User(BaseModel):
     id: int
     username: str
@@ -215,10 +305,18 @@ def _startup() -> None:
         ).fetchone()
     if row:
         db.seed_demo_patients(row["id"])
+    log.info(
+        "startup",
+        extra={"extra_fields": {
+            "detector": detector.name,
+            "detector_is_local": not detector.transmits_offsite,
+        }},
+    )
 
 
 # --------------------------------------------------------------------- auth
-@app.post("/api/auth/login", response_model=TokenResponse)
+@app.post("/api/auth/login", response_model=TokenResponse, tags=["auth"],
+          summary="Log in and receive a JWT")
 def login(body: LoginRequest, request: Request) -> TokenResponse:
     with db.connect() as conn:
         row = conn.execute(
@@ -231,16 +329,20 @@ def login(body: LoginRequest, request: Request) -> TokenResponse:
     if not security.verify_password(body.password, stored) or row is None:
         audit.record("LOGIN_FAILED", username=body.username,
                      ip=request.client.host if request.client else None)
+        log.warning("login_failed", extra={"extra_fields": {"username": body.username}})
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid credentials")
 
     audit.record("LOGIN", actor_id=row["id"], actor_role=row["role"])
+    log.info("login", extra={"extra_fields": {
+        "actor_id": row["id"], "actor_role": row["role"]}})
     return TokenResponse(
         access_token=security.create_token(row["id"], row["username"], row["role"]),
         role=row["role"], username=row["username"],
     )
 
 
-@app.get("/api/auth/me", response_model=User)
+@app.get("/api/auth/me", response_model=User, tags=["auth"],
+         summary="Return the authenticated user")
 def me(user: CurrentUser) -> User:
     return user
 
@@ -255,7 +357,8 @@ def _to_out(row: Any) -> PatientOut:
     )
 
 
-@app.get("/api/patients", response_model=list[PatientOut])
+@app.get("/api/patients", response_model=list[PatientOut], tags=["patients"],
+         summary="List patients (SSNs masked)")
 def list_patients(user: CurrentUser) -> list[PatientOut]:
     """Both roles list patients. Neither sees an SSN here."""
     with db.connect() as conn:
@@ -268,7 +371,8 @@ def list_patients(user: CurrentUser) -> list[PatientOut]:
 
 
 @app.post("/api/patients", response_model=PatientOut,
-          status_code=status.HTTP_201_CREATED)
+          status_code=status.HTTP_201_CREATED, tags=["patients"],
+          summary="Create a patient (clinician only)")
 def create_patient(body: PatientIn, user: Clinician) -> PatientOut:
     pid = str(uuid.uuid4())
     with db.connect() as conn:
@@ -286,7 +390,8 @@ def create_patient(body: PatientIn, user: Clinician) -> PatientOut:
     return _to_out(row)
 
 
-@app.put("/api/patients/{patient_id}", response_model=PatientOut)
+@app.put("/api/patients/{patient_id}", response_model=PatientOut, tags=["patients"],
+         summary="Update one of your patients (clinician only)")
 def update_patient(patient_id: str, body: PatientIn, user: Clinician) -> PatientOut:
     with db.connect() as conn:
         row = conn.execute(
@@ -310,7 +415,8 @@ def update_patient(patient_id: str, body: PatientIn, user: Clinician) -> Patient
     return _to_out(row)
 
 
-@app.delete("/api/patients/{patient_id}", status_code=status.HTTP_204_NO_CONTENT)
+@app.delete("/api/patients/{patient_id}", status_code=status.HTTP_204_NO_CONTENT,
+            tags=["patients"], summary="Delete one of your patients (clinician only)")
 def delete_patient(patient_id: str, user: Clinician) -> None:
     with db.connect() as conn:
         row = conn.execute(
@@ -325,7 +431,8 @@ def delete_patient(patient_id: str, user: Clinician) -> None:
                  patient_id=patient_id)
 
 
-@app.post("/api/patients/{patient_id}/ssn")
+@app.post("/api/patients/{patient_id}/ssn", response_model=RevealResponse,
+          tags=["patients"], summary="Break glass: reveal a full SSN (clinician only, audited)")
 def reveal_ssn(patient_id: str, body: RevealRequest, user: Clinician) -> dict:
     """Break-glass. Clinicians only, reason required, always audited.
 
@@ -346,7 +453,8 @@ def reveal_ssn(patient_id: str, body: RevealRequest, user: Clinician) -> dict:
 
 
 # ---------------------------------------------------------------- de-id core
-@app.post("/api/deid/redact", response_model=RedactResponse)
+@app.post("/api/deid/redact", response_model=RedactResponse, tags=["de-identification"],
+          summary="Redact a note with the local detector")
 def redact(body: RedactRequest, user: CurrentUser) -> RedactResponse:
     """Run the local detector. Note text never leaves this process."""
     t0 = time.perf_counter()
@@ -374,7 +482,9 @@ def redact(body: RedactRequest, user: CurrentUser) -> RedactResponse:
     )
 
 
-@app.post("/api/deid/egress")
+@app.post("/api/deid/egress", response_model=EgressResponse,
+          response_model_exclude_none=True, tags=["de-identification"],
+          summary="Attempt to transmit through the guard")
 def attempt_egress(body: EgressRequest, user: CurrentUser) -> dict:
     """Ask the guard to transmit. Demonstrates the boundary refusing raw PHI."""
     try:
@@ -383,6 +493,8 @@ def attempt_egress(body: EgressRequest, user: CurrentUser) -> dict:
             fn=lambda safe: safe, actor_id=user.id, actor_role=user.role,
         )
     except PhiLeakBlocked as e:
+        log.info("egress_blocked", extra={"extra_fields": {
+            "destination": body.destination, "residual_spans": len(e.spans)}})
         return {
             "allowed": False,
             "destination": body.destination,
@@ -397,7 +509,7 @@ def attempt_egress(body: EgressRequest, user: CurrentUser) -> dict:
 
 
 # -------------------------------------------------------------------- audit
-@app.get("/api/audit")
+@app.get("/api/audit", tags=["audit"], summary="Read the audit log and verify its chain")
 def read_audit(user: Admin, limit: int = 200) -> dict:
     """Admins read the log. Clinicians do not audit themselves."""
     entries = list(audit.read())
@@ -412,7 +524,7 @@ def read_audit(user: Admin, limit: int = 200) -> dict:
 
 
 # ---------------------------------------------------------------- benchmark
-@app.get("/api/benchmark")
+@app.get("/api/benchmark", tags=["benchmark"], summary="Serve generated evaluation reports")
 def benchmark() -> dict:
     """Serve whatever eval reports have been generated into results/."""
     import json
@@ -426,7 +538,8 @@ def benchmark() -> dict:
     return {"reports": reports}
 
 
-@app.get("/api/health")
+@app.get("/api/health", response_model=HealthResponse, tags=["system"],
+         summary="Liveness and the active detector")
 def health() -> dict:
     return {"status": "ok", "detector": detector.name,
             "detector_is_local": not detector.transmits_offsite}
